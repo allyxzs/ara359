@@ -1,0 +1,51 @@
+#!/bin/sh
+# Lançador do ARA 359 — Teoria de Ramsey e geometria discreta em Smalltalk.
+# Acha o gst (GNU Smalltalk) em $GST, ~/smalltalk ou PATH.
+DIR=$(CDPATH= cd -- "$(dirname -- "$0")/.." && pwd)
+export ARA359_HOME="$DIR"
+
+if [ "$1" = "serve" ]; then
+  shift
+  PORTA=3590
+  if [ "$1" = "--port" ] && [ -n "$2" ]; then PORTA="$2";
+  elif [ -n "$1" ]; then echo "Uso: ./bin/ara359 serve [--port 3590]" >&2; exit 1; fi
+  exec python3 "$DIR/src/web.py" "$PORTA"
+fi
+
+GST_BIN=""
+IMAGEM=""
+if [ -n "${GST:-}" ] && [ -x "$GST" ]; then
+  GST_BIN="$GST"
+fi
+# candidatos a home: $HOME e dois níveis acima do projeto
+for h in ${HOME:-} "$(CDPATH= cd -- "$DIR/../.." && pwd)"; do
+  if [ -z "$GST_BIN" ] && [ -x "$h/smalltalk/root/usr/bin/gst" ]; then
+    GST_BIN="$h/smalltalk/root/usr/bin/gst"
+    IMAGEM="$h/smalltalk/root/usr/lib/gnu-smalltalk/gst.im"
+    LD_LIBRARY_PATH="$h/smalltalk/root/usr/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+    export LD_LIBRARY_PATH
+  fi
+done
+if [ -z "$GST_BIN" ] && command -v gst >/dev/null 2>&1; then
+  GST_BIN=$(command -v gst)
+fi
+if [ -z "$GST_BIN" ]; then
+  echo "Erro: gst (GNU Smalltalk) não encontrado (procurei \$GST, ~/smalltalk e PATH)." >&2
+  echo "Instale com: sudo apt-get install -y gnu-smalltalk" >&2
+  exit 1
+fi
+
+if [ "$1" = "test" ]; then
+  shift
+  if [ -n "$IMAGEM" ]; then
+    exec "$GST_BIN" -q -I "$IMAGEM" -f "$DIR/tests/testes.st" "$@"
+  else
+    exec "$GST_BIN" -q -f "$DIR/tests/testes.st" "$@"
+  fi
+fi
+
+if [ -n "$IMAGEM" ]; then
+  exec "$GST_BIN" -q -I "$IMAGEM" -f "$DIR/src/main.st" "$@"
+else
+  exec "$GST_BIN" -q -f "$DIR/src/main.st" "$@"
+fi
